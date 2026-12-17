@@ -2,7 +2,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from fuzzy import HALLS, PROFILES, evaluate_hall, evaluate_seat
-import json
+from evaluation_results import RESULTS
 
 app=FastAPI(title="DudukBioskop API", version="1.0.0", description="Simulasi rekomendasi kursi bioskop menggunakan Sistem Fuzzy Mamdani.")
 ROOT=Path(__file__).resolve().parent
@@ -25,8 +25,9 @@ def seat_detail(seat_id:str, hall:str=Query("regular"), profile:str=Query("balan
     except KeyError: raise HTTPException(404,"Kursi tidak ditemukan")
 @app.get("/api/experiments")
 def experiments():
-    path=ROOT/"experiments"/"results.json"
-    if not path.exists(): raise HTTPException(404,"Hasil pengujian belum dijalankan")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return RESULTS
 
-app.mount("/", StaticFiles(directory="public", html=True), name="frontend")
+# Vercel serves public/ from CDN and may omit it from the function bundle.
+# The local application still serves the same static assets.
+if (ROOT / "public").is_dir():
+    app.mount("/", StaticFiles(directory=str(ROOT / "public"), html=True), name="frontend")
