@@ -6,6 +6,8 @@ Tugas Besar Kecerdasan Buatan · Teknik Komputer · Telkom University · Tahun A
 
 DudukBioskop adalah prototipe akademik independen untuk memperkirakan sudut pandang dan merekomendasikan kursi bioskop secara personal. Tidak menjual tiket, tidak mengambil data jaringan bioskop, dan tidak terhubung dengan penyedia AI eksternal.
 
+**Live demo:** https://duduk-bioskop.vercel.app/
+
 ## Fitur
 
 - Tiga auditorium virtual (80, 160, 300 kursi), dengan denah interaktif dan status ketersediaan simulasi.
