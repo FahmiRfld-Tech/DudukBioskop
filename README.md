@@ -1,2 +1,79 @@
-# DudukBioskop
-DudukBioskop — sistem rekomendasi kursi bioskop berbasis Fuzzy Mamdani dan simulasi POV 3D (Tugas Besar Kecerdasan Buatan).
+# DudukBioskop 🎬
+
+**Implementasi Metode Fuzzy Mamdani untuk Rekomendasi Pemilihan Kursi Bioskop Berbasis Visualisasi Tiga Dimensi**
+
+Tugas Besar Kecerdasan Buatan · Teknik Komputer · Telkom University · Tahun Akademik 2026–2027
+
+DudukBioskop adalah prototipe akademik independen untuk memperkirakan sudut pandang dan merekomendasikan kursi bioskop secara personal. Tidak menjual tiket, tidak mengambil data jaringan bioskop, dan tidak terhubung dengan penyedia AI eksternal.
+
+## Fitur
+
+- Tiga auditorium virtual (80, 160, 300 kursi), dengan denah interaktif dan status ketersediaan simulasi.
+- Render perspektif 3D prosedural dengan koordinat yang sama seperti mesin Python; POV, overview, arah kamera, dan perbandingan.
+- Sistem Fuzzy Mamdani buatan sendiri: tiga masukan, 27 aturan, operator MIN–MAX, agregasi dan centroid diskrit.
+- Tiga profil preferensi: Seimbang, Imersif dan Santai.
+- Top 5 kursi tersedia, penjelasan derajat keanggotaan dan aturan aktif, grafik agregasi, ekspor evaluasi CSV.
+- Dokumentasi metode dan hasil eksperimen yang reproducible di aplikasi dan API.
+
+## Instalasi lokal
+
+Python 3.12 disarankan. Tidak perlu Node.js, database, API key, atau GPU.
+
+```bash
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --reload
+```
+
+Buka http://127.0.0.1:8000. Dokumentasi API: http://127.0.0.1:8000/docs.
+
+## Pengujian yang dapat diulang
+
+```bash
+python -m pip install -r requirements-dev.txt
+python experiments/run.py
+python -m unittest discover -s tests -v
+```
+
+Hasil eksperimen yang diperoleh saat pengembangan: **28/28 pemeriksaan properti lulus**, 9 unit/integration test lulus, 1.620 kombinasi kursi–profil dievaluasi pada 9 skenario, dan 1.176 kombinasi grid masukan diperiksa. Bukan akurasi prediksi kenyamanan manusia; tidak ada data pengguna nyata.
+
+Hasil terukur: [results.json](experiments/results.json). Detail setiap kursi dapat diperoleh kembali dengan menjalankan eksperimen atau tombol ekspor CSV di aplikasi. Dokumen metodologi: [docs/METODOLOGI.md](docs/METODOLOGI.md). Panduan presentasi: [docs/PRESENTASI.md](docs/PRESENTASI.md).
+
+## Arsitektur
+
+```
+Browser (denah, preferensi, Canvas 3D)
+      | JSON / HTTP
+FastAPI (main.py)
+      |
+Geometri virtual + Fuzzy Mamdani (fuzzy.py)
+      |
+Ranking tersedia, aturan aktif, agregasi, centroid
+```
+
+| Berkas | Fungsi |
+|---|---|
+| fuzzy.py | geometri, membership, basis aturan, agregasi, defuzzifikasi, rekomendasi |
+| main.py | REST API dan frontend |
+| public/ | antarmuka, renderer perspektif, grafik dan interaksi |
+| experiments/run.py | eksperimen deterministik dan keluaran data |
+| tests/test_fuzzy.py | uji model, geometri, rekomendasi, dan API |
+| docs/ | metodologi, keterbatasan, kerangka presentasi dan acuan |
+
+## Deployment Vercel
+
+Import repository ini sebagai proyek baru, pilih preset FastAPI, root directory repository, tanpa environment variables. Runtime Python 3.12. Aplikasi melayani frontend dan API dari origin yang sama. Tidak perlu memasukkan secret.
+
+## Kesesuaian dengan juknis
+
+Mengimplementasikan opsi Sistem Fuzzy dalam Python. Bukan Machine Learning dengan data latih; batas 100 sampel dalam panduan berlaku khusus opsi ML. Sistem Fuzzy tidak ditandai poin lebih pada panduan. Program harus disertai laporan dan video presentasi, maksimal 15 slide/10 menit. Judul, identitas anggota, kontribusi individu, link laporan/video, serta persetujuan pengajuan judul harus dilengkapi kelompok berdasarkan keadaan sebenarnya.
+
+## Keterbatasan
+
+- Semua ukuran, jumlah kursi, status ketersediaan, dan target preferensi merupakan asumsi simulasi, bukan data nyata XXI, CGV, atau jaringan lain.
+- Skor bukan probabilitas, ukuran kesehatan, atau bukti kenyamanan pengguna nyata; validasi subjektif belum dilakukan.
+- Tidak ada transaksi tiket, integrasi akun, audio, atau model halangan kepala penonton.
+- Model perspektif menghasilkan ilustrasi 3D dari geometri; tidak menggantikan foto atau pengukuran auditorium.
+- Referensi dan kode dipakai secara etis; desain serta renderer proyek ini dibuat sendiri, tidak menyalin aplikasi komersial.

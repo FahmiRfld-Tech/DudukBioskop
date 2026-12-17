@@ -1,0 +1,231 @@
+{
+  "description": "Pengujian deterministik Fuzzy Mamdani pada 3 auditorium virtual dan 3 profil. Tidak menggunakan data survei atau klaim akurasi manusia. Skor merupakan keluaran inferensi; pemeriksaan menilai sifat logis dan implementasi.",
+  "scenarios": [
+    {
+      "hall": "intimate",
+      "profile": "balanced",
+      "total": 80,
+      "available": 70,
+      "best_seat": "H5",
+      "best_score": 90.52,
+      "mean_available": 51.6989
+    },
+    {
+      "hall": "intimate",
+      "profile": "immersive",
+      "total": 80,
+      "available": 70,
+      "best_seat": "F5",
+      "best_score": 90.52,
+      "mean_available": 55.1203
+    },
+    {
+      "hall": "intimate",
+      "profile": "relaxed",
+      "total": 80,
+      "available": 70,
+      "best_seat": "H4",
+      "best_score": 77.09,
+      "mean_available": 45.981
+    },
+    {
+      "hall": "regular",
+      "profile": "balanced",
+      "total": 160,
+      "available": 136,
+      "best_seat": "J8",
+      "best_score": 90.52,
+      "mean_available": 52.5834
+    },
+    {
+      "hall": "regular",
+      "profile": "immersive",
+      "total": 160,
+      "available": 136,
+      "best_seat": "G8",
+      "best_score": 90.52,
+      "mean_available": 55.406
+    },
+    {
+      "hall": "regular",
+      "profile": "relaxed",
+      "total": 160,
+      "available": 136,
+      "best_seat": "J11",
+      "best_score": 76.37,
+      "mean_available": 46.5322
+    },
+    {
+      "hall": "grand",
+      "profile": "balanced",
+      "total": 300,
+      "available": 257,
+      "best_seat": "O10",
+      "best_score": 90.52,
+      "mean_available": 57.3094
+    },
+    {
+      "hall": "grand",
+      "profile": "immersive",
+      "total": 300,
+      "available": 257,
+      "best_seat": "J10",
+      "best_score": 90.52,
+      "mean_available": 58.6016
+    },
+    {
+      "hall": "grand",
+      "profile": "relaxed",
+      "total": 300,
+      "available": 257,
+      "best_seat": "O15",
+      "best_score": 80.74,
+      "mean_available": 51.2368
+    }
+  ],
+  "checks": [
+    {
+      "name": "Ranking intimate/balanced",
+      "passed": true,
+      "detail": "80 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking intimate/immersive",
+      "passed": true,
+      "detail": "80 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking intimate/relaxed",
+      "passed": true,
+      "detail": "80 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking regular/balanced",
+      "passed": true,
+      "detail": "160 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking regular/immersive",
+      "passed": true,
+      "detail": "160 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking regular/relaxed",
+      "passed": true,
+      "detail": "160 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking grand/balanced",
+      "passed": true,
+      "detail": "300 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking grand/immersive",
+      "passed": true,
+      "detail": "300 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "Ranking grand/relaxed",
+      "passed": true,
+      "detail": "300 kursi; kursi terisi dikecualikan, skor 0–100; TOP 1 benar"
+    },
+    {
+      "name": "balanced: layar terlalu besar",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 69.00"
+    },
+    {
+      "name": "balanced: horizontal ekstrem",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 44.67"
+    },
+    {
+      "name": "balanced: vertikal ekstrem",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 44.67"
+    },
+    {
+      "name": "balanced: kombinasi buruk",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 14.93"
+    },
+    {
+      "name": "immersive: layar terlalu besar",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 69.00"
+    },
+    {
+      "name": "immersive: horizontal ekstrem",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 44.67"
+    },
+    {
+      "name": "immersive: vertikal ekstrem",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 44.67"
+    },
+    {
+      "name": "immersive: kombinasi buruk",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 14.93"
+    },
+    {
+      "name": "relaxed: layar terlalu besar",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 69.00"
+    },
+    {
+      "name": "relaxed: horizontal ekstrem",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 44.67"
+    },
+    {
+      "name": "relaxed: vertikal ekstrem",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 44.67"
+    },
+    {
+      "name": "relaxed: kombinasi buruk",
+      "passed": true,
+      "detail": "Ideal 90.52 > alternatif 14.93"
+    },
+    {
+      "name": "Simetri geometri intimate",
+      "passed": true,
+      "detail": "40 pasang posisi simetris, 0 perbedaan"
+    },
+    {
+      "name": "Personalisasi intimate",
+      "passed": true,
+      "detail": "Imersif F5; Santai H4"
+    },
+    {
+      "name": "Simetri geometri regular",
+      "passed": true,
+      "detail": "80 pasang posisi simetris, 0 perbedaan"
+    },
+    {
+      "name": "Personalisasi regular",
+      "passed": true,
+      "detail": "Imersif G8; Santai J11"
+    },
+    {
+      "name": "Simetri geometri grand",
+      "passed": true,
+      "detail": "150 pasang posisi simetris, 0 perbedaan"
+    },
+    {
+      "name": "Personalisasi grand",
+      "passed": true,
+      "detail": "Imersif J10; Santai O15"
+    },
+    {
+      "name": "Cakupan semesta input",
+      "passed": true,
+      "detail": "1176 kombinasi grid; skor terdefinisi dan berada dalam rentang"
+    }
+  ],
+  "checks_total": 28,
+  "checks_passed": 28,
+  "evaluated_seat_profile_pairs": 1620
+}
