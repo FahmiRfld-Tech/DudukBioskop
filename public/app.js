@@ -95,9 +95,14 @@ $('resetCam').onclick=()=>{yaw=pitch=0;redraw(true)};
 let filmPlaying=CinemaScene.isPlaying();
 function filmButton(){const b=$('filmToggle');b.setAttribute('aria-pressed',String(filmPlaying));b.textContent=filmPlaying?'Ⅱ Jeda film':'▶ Putar film';b.title=filmPlaying?'Jeda gerakan gambar film':'Putar gerakan gambar film'}
 filmButton();$('filmToggle').onclick=()=>{filmPlaying=!filmPlaying;CinemaScene.setPlaying(filmPlaying);filmButton()};
-const fullscreen=$('fullscreenBtn');fullscreen.hidden=!document.fullscreenEnabled;
-fullscreen.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('previewShell').requestFullscreen()}catch(e){fullscreen.title='Layar penuh tidak tersedia pada perangkat ini'}};
-document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'⛶ Keluar':'⛶ Layar penuh';requestAnimationFrame(redraw)});
+const fullscreen=$('fullscreenBtn'),previewShell=$('previewShell');
+let expanded=false;
+function fullscreenUI(){const on=expanded||!!document.fullscreenElement;fullscreen.textContent=on?'⛶ Keluar':'⛶ Layar penuh';fullscreen.title=on?'Keluar dari layar penuh':'Layar penuh';fullscreen.setAttribute('aria-pressed',String(on));requestAnimationFrame(()=>redraw(true))}
+function expandPreview(on){expanded=on;previewShell.classList.toggle('expanded',on);document.body.classList.toggle('cinema-expanded',on);fullscreenUI()}
+fullscreen.onclick=async()=>{if(expanded){expandPreview(false);return}if(document.fullscreenElement){await document.exitFullscreen();return}if(document.fullscreenEnabled&&previewShell.requestFullscreen){try{await previewShell.requestFullscreen();return}catch(e){}}expandPreview(true)};
+document.addEventListener('fullscreenchange',fullscreenUI);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded){e.preventDefault();expandPreview(false);fullscreen.focus()}});
+let cameraFrame=0;function scheduleCamera(){if(cameraFrame)return;cameraFrame=requestAnimationFrame(()=>{cameraFrame=0;redraw(true)})}
 
 $('pinCompare').onclick=()=>{if(!selected||loading)return;pinned=selected;updateSelection();if(matchMedia('(max-width: 900px)').matches)$('mapTitle').scrollIntoView({behavior:scrollBehavior(),block:'start'})};
 function clearPin(){pinned=null;updateSelection()}
@@ -107,7 +112,7 @@ $('explain').addEventListener('toggle',()=>{if($('explain').open&&window.current
 $('jumpPreview').onclick=()=>{$('preview').scrollIntoView({behavior:scrollBehavior(),block:'start'})};
 let drag=null;
 $('view').addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};$('view').setPointerCapture(e.pointerId)});
-$('view').addEventListener('pointermove',e=>{if(!drag)return;yaw=Math.max(-.65,Math.min(.65,yaw-(e.clientX-drag.x)*.004));pitch=Math.max(-.35,Math.min(.35,pitch+(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY};redraw(true)});
+$('view').addEventListener('pointermove',e=>{if(!drag)return;yaw=Math.max(-.65,Math.min(.65,yaw-(e.clientX-drag.x)*.004));pitch=Math.max(-.35,Math.min(.35,pitch+(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY};scheduleCamera()});
 for(const ev of ['pointerup','pointercancel'])$('view').addEventListener(ev,()=>drag=null);
 $('view').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw=Math.max(-.65,Math.min(.65,yaw+(e.key==='ArrowLeft'?-.07:e.key==='ArrowRight'?.07:0)));pitch=Math.max(-.35,Math.min(.35,pitch+(e.key==='ArrowUp'?.07:e.key==='ArrowDown'?-.07:0)));redraw(true)}});
 $('exportBtn').onclick=()=>{if(!data)return;const header='studio,profile,seat,status,distance_m,span_deg,horizontal_deg,vertical_deg,score';const rows=data.seats.map(s=>[hallId,profile,s.id,s.occupied?'occupied':'available',s.distance,s.span,s.horizontal,s.vertical,s.score].join(','));const blob=new Blob([header+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'});const href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download='DudukBioskop-'+hallId+'-'+profile+'.csv';a.click();URL.revokeObjectURL(href)};
