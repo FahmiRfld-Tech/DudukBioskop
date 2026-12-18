@@ -220,7 +220,7 @@ function filmTriangle(ctx,src,dst){
  if(Math.abs(den)<.001)return;
  const dx=q[0]-p[0],dy=q[1]-p[1],ex=r[0]-p[0],ey=r[1]-p[1];
  const m11=(dx*vy-ex*uy)/den,m12=(dy*vy-ey*uy)/den,m21=(ex*ux-dx*vx)/den,m22=(ey*ux-dy*vx)/den;
- ctx.save();ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.lineTo(...r);ctx.closePath();ctx.clip();
+ const mid=[(p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3];const expanded=dst.map(t=>{const d=Math.hypot(t[0]-mid[0],t[1]-mid[1])||1;return [t[0]+1.8*(t[0]-mid[0])/d,t[1]+1.8*(t[1]-mid[1])/d]});ctx.save();ctx.beginPath();ctx.moveTo(...expanded[0]);ctx.lineTo(...expanded[1]);ctx.lineTo(...expanded[2]);ctx.closePath();ctx.clip();
  ctx.transform(m11,m12,m21,m22,p[0]-m11*a[0]-m21*a[1],p[1]-m12*a[0]-m22*a[1]);ctx.drawImage(film,0,0);ctx.restore();
 }
 function softwareRender(canvas,hall,seats,seat,opts={}){
@@ -231,48 +231,49 @@ function softwareRender(canvas,hall,seats,seat,opts={}){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  ctx.fillStyle='#0c0d10';ctx.fillRect(0,0,w,h);
  let eye,target;
- if(opts.overview){eye=[0,model.ceiling+Math.max(4,hall.rows*.38),model.lastZ+Math.max(5,hall.rows*.25)];target=[0,hall.rows*hall.riser*.25,hall.first_distance+hall.rows*hall.pitch*.4]}
+ if(opts.overview){eye=[0,model.ceiling+5.8,model.lastZ+8.2];target=[0,Math.max(hall.rows*hall.riser*.5,model.screenCenter[1]*.55),model.lastZ*.45]}
  else{eye=[seat.x,seat.y,seat.z];target=model.screenCenter}
  const f0=norm(sub(target,eye)),a=Math.atan2(f0[0],-f0[2])+(opts.yaw||0),b=clamp(Math.asin(f0[1])+(opts.pitch||0),-1.45,1.45);
  const f=[Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b)],right=norm(cross(f,[0,1,0])),up=norm(cross(right,f));
- const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],focal=w/(2*Math.tan((opts.overview?70:76)*Math.PI/360)),near=.045;
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],focal=opts.overview?h/(2*Math.tan(56*Math.PI/360)):w/(2*Math.tan(76*Math.PI/360)),near=.045;
  function cam(p){const v=sub(p,eye);return [dot(v,right),dot(v,up),dot(v,f)]}
  function project(p){return [w/2+p[0]*focal/p[2],h/2-p[1]*focal/p[2]]}
  function clip(poly){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ai=a[2]>=near,bi=b[2]>=near;if(ai)out.push(a);if(ai!==bi){let t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),near])}}return out}
  const faces=[];
- function submit(poly,color,mat,screen=false){
+ function submit(poly,color,mat,screen=false,layer=3){
   const pts=clip(poly.map(cam));if(pts.length<3)return;
   const d=pts.reduce((a,p)=>a+p[2],0)/pts.length,xy=pts.map(project);
   if(xy.every(p=>p[0]<0)||xy.every(p=>p[0]>w)||xy.every(p=>p[1]<0)||xy.every(p=>p[1]>h))return;
-  faces.push({xy,d,color,mat,screen});
+  faces.push({xy,d,color,mat,screen,layer});
  }
  for(const o of cpuModel(model)){
   if(opts.overview&&o.group==='shell')continue;
   const center=cam(o.p),r=o.radius;
   if(center[2]+r<near)continue;
   if(Math.abs(center[0])>Math.max(0,center[2])*w/(2*focal)+r*1.6||Math.abs(center[1])>Math.max(0,center[2])*h/(2*focal)+r*1.6)continue;
-  let mesh=o.kind==='soft'?(center[2]<8?cpuSoft:cpuCube):o.kind==='ring'?(center[2]<6?cpuRing:cpuCube):o.kind==='cylinder'?(center[2]<6?cpuCylinder:cpuCube):cpuCube;
+  let mesh=o.kind==='soft'?(center[2]<13||opts.overview?cpuSoft:cpuCube):o.kind==='ring'?(center[2]<6?cpuRing:cpuCube):o.kind==='cylinder'?(center[2]<6?cpuCylinder:cpuCube):cpuCube;
   const c=Math.cos(o.a),s=Math.sin(o.a),transform=p=>{let x=p[0]*o.sz[0],y=p[1]*o.sz[1],z=p[2]*o.sz[2];return [x+o.p[0],c*y-s*z+o.p[1],s*y+c*z+o.p[2]]};
   for(const face of mesh){
    const n0=face.n.map((n,i)=>n/Math.max(.0001,o.sz[i])),n=norm([n0[0],c*n0[1]-s*n0[2],s*n0[1]+c*n0[2]]),p=transform(face.p[0]);
    if(dot(n,sub(eye,p))<=0)continue;
    let light=norm([clamp(o.p[0],-hall.screen_w*.4,hall.screen_w*.4)-o.p[0],model.screenCenter[1]-o.p[1],-o.p[2]]);
    let atten=1/(1+Math.hypot(o.p[0]*.3,o.p[1]-model.screenCenter[1],o.p[2])*.029);
-   let intensity=(opts.overview?.67:.43)+Math.max(0,dot(n,light))*.68*atten+Math.max(0,dot(n,[-.21,.86,-.3]))*.15;
+   let intensity=(opts.overview?.72:.49)+Math.max(0,dot(n,light))*.74*atten+Math.max(0,dot(n,[-.21,.86,-.3]))*.15;
    if(o.mat===6)intensity=1.12;
-   const col=o.color.map(v=>clamp(v*intensity,0,1));submit(face.p.map(transform),col,o.mat);
+   const col=o.color.map(v=>clamp(v*intensity,0,1));submit(face.p.map(transform),col,o.mat,false,o.group==='shell'?0:o.p[2]<.34?1:3);
   }
  }
  const sw=hall.screen_w/2,sh=hall.screen_h,bot=hall.screen_bottom;
  const screen=[[-sw,bot,0],[sw,bot,0],[sw,bot+sh,0],[-sw,bot+sh,0]];
- if(eye[2]>0)submit(screen,[.52,.48,.4],5,true);
- faces.sort((a,b)=>b.d-a.d);
+ if(eye[2]>0)submit(screen,[.52,.48,.4],5,true,2);
+ faces.sort((a,b)=>a.layer-b.layer||b.d-a.d);
  function color(col,k=1){return 'rgb('+col.map(n=>Math.min(255,Math.round(n*255*k))).join(',')+')'}
  for(const face of faces){
   ctx.beginPath();face.xy.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();
   if(face.screen){
-   ctx.fillStyle='#c5af88';ctx.fill();
+   ctx.fillStyle='#181513';ctx.fill();
    if(film.complete&&film.naturalWidth){
+    ctx.save();ctx.clip();
     const fw=film.naturalWidth,fh=film.naturalHeight,sa=hall.screen_w/sh,ia=fw/fh,uw=Math.min(1,sa/ia),vh=Math.min(1,ia/sa);
     const pos=(u,v)=>cam([-sw+u*hall.screen_w,bot+(1-v)*sh,0]);
     const source=(u,v)=>[fw*((1-uw)/2+u*uw),fh*((1-vh)/2+v*vh)];
@@ -284,6 +285,7 @@ function softwareRender(canvas,hall,seats,seat,opts={}){
       filmTriangle(ctx,[src[0],src[1],src[2]],[dst[0],dst[1],dst[2]]);
       filmTriangle(ctx,[src[0],src[2],src[3]],[dst[0],dst[2],dst[3]]);
     }
+    ctx.restore();
    }
    continue;
   }
@@ -332,12 +334,12 @@ function draw(state,canvas,hall,seats,seat,opts={}){
  if(state.hallId!==hall.id){let model=modelCache.get(hall.id);if(!model){model=build(hall,seats);modelCache.set(hall.id,model)}buffersFor(state,model);state.hallId=hall.id;}
  gl.viewport(0,0,w,h);gl.clearColor(.025,.026,.032,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(state.program);
  let eye,target;const model=state.model;
- if(opts.overview){eye=[0,model.ceiling+Math.max(4,hall.rows*.38),model.lastZ+Math.max(5,hall.rows*.25)];target=[0,hall.rows*hall.riser*.25,hall.first_distance+hall.rows*hall.pitch*.4]}
+ if(opts.overview){eye=[0,model.ceiling+5.8,model.lastZ+8.2];target=[0,Math.max(hall.rows*hall.riser*.5,model.screenCenter[1]*.55),model.lastZ*.45]}
  else{eye=[seat.x,seat.y,seat.z];target=model.screenCenter;}
  const f0=norm(sub(target,eye)),a=Math.atan2(f0[0],-f0[2])+(opts.yaw||0),b=clamp(Math.asin(f0[1])+(opts.pitch||0),-1.45,1.45),
  forward=[Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b)],right=norm(cross(forward,[0,1,0])),up=norm(cross(right,forward));
  gl.uniform3fv(u.eye,eye);gl.uniform3fv(u.right,right);gl.uniform3fv(u.up,up);gl.uniform3fv(u.forward,forward);
- gl.uniform1f(u.aspect,w/h);gl.uniform1f(u.focal,1/Math.tan((opts.overview?70:76)*Math.PI/360));
+ gl.uniform1f(u.aspect,w/h);gl.uniform1f(u.focal,opts.overview?(h/w)/Math.tan(56*Math.PI/360):1/Math.tan(76*Math.PI/360));
  gl.uniform3fv(u.screenCenter,model.screenCenter);gl.uniform2fv(u.screenSize,model.screenSize);gl.uniform1i(u.overview,opts.overview?1:0);
  gl.uniform1f(u.time,opts.time||0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,state.texture);
  if(!state.uploaded&&film.complete&&film.naturalWidth){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,film);state.uploaded=true}
