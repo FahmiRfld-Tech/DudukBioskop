@@ -172,6 +172,131 @@ function build(hall,seats){
 }
 function compile(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 const film=new Image();film.src=window.CINEMA_FILM||'';
+
+// Low-power CPU path uses the same detailed auditorium model, exact eye and lens.
+// Back-face & frustum culling keep it responsive without relying on WebGL.
+function faceSet(soft=false){
+ const faces=[],h=.5,k=soft?.37:.5;
+ for(let axis=0;axis<3;axis++)for(let sign of [-1,1]){
+  const u=(axis+1)%3,v=(axis+2)%3,n=[0,0,0];n[axis]=sign;
+  function q(a,b){const p=[0,0,0];p[axis]=sign*h;p[u]=a;p[v]=b;return p}
+  faces.push({n,p:[q(-k,-k),q(k,-k),q(k,k),q(-k,k)]});
+ }
+ if(soft){
+  for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)for(let a of [-1,1])for(let b of [-1,1]){
+   const l=3-i-j,n=[0,0,0];n[i]=a;n[j]=b;
+   function q(t,v){const p=[0,0,0];p[i]=a*(t?h:k);p[j]=b*(t?k:h);p[l]=v*k;return p}
+   faces.push({n:norm(n),p:[q(0,-1),q(1,-1),q(1,1),q(0,1)]});
+  }
+  for(let a of [-1,1])for(let b of [-1,1])for(let c of [-1,1]){const n=[a,b,c];faces.push({n:norm(n),p:[[a*h,b*k,c*k],[a*k,b*h,c*k],[a*k,b*k,c*h]]})}
+ }
+ return faces;
+}
+const cpuCube=faceSet(),cpuSoft=faceSet(true);
+function cylinderFaces(ring=false){
+ const out=[],N=10;
+ for(let i=0;i<N;i++){
+  const a=i/N*Math.PI*2,b=(i+1)/N*Math.PI*2;
+  const q=(t,y,r=.5)=>[Math.cos(t)*r,y,Math.sin(t)*r];
+  out.push({n:[Math.cos((a+b)/2),0,Math.sin((a+b)/2)],p:[q(a,-.5),q(b,-.5),q(b,.5),q(a,.5)]});
+  out.push({n:[0,1,0],p:ring?[q(a,.5),q(b,.5),q(b,.5,.29),q(a,.5,.29)]:[q(a,.5),q(b,.5),[0,.5,0]]})
+ }
+ return out;
+}
+const cpuCylinder=cylinderFaces(),cpuRing=cylinderFaces(true);
+function cpuModel(model){
+ if(model.cpu)return model.cpu;
+ const out=[];
+ for(let [group,items] of Object.entries(model.groups))for(let [kind,arr] of Object.entries(items))for(let i=0;i<arr.length;i+=11){
+  const p=arr.slice(i,i+3),sz=arr.slice(i+3,i+6),color=arr.slice(i+6,i+9),a=arr[i+9],mat=arr[i+10],radius=Math.hypot(...sz)*.5;
+  if(mat===5)continue;
+  out.push({kind,group,p,sz,color,a,mat,radius});
+ }
+ model.cpu=out;return out;
+}
+function filmTriangle(ctx,src,dst){
+ const [a,b,c]=src,[p,q,r]=dst;
+ const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],den=ux*vy-uy*vx;
+ if(Math.abs(den)<.001)return;
+ const dx=q[0]-p[0],dy=q[1]-p[1],ex=r[0]-p[0],ey=r[1]-p[1];
+ const m11=(dx*vy-ex*uy)/den,m12=(dy*vy-ey*uy)/den,m21=(ex*ux-dx*vx)/den,m22=(ey*ux-dy*vx)/den;
+ ctx.save();ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.lineTo(...r);ctx.closePath();ctx.clip();
+ ctx.transform(m11,m12,m21,m22,p[0]-m11*a[0]-m21*a[1],p[1]-m12*a[0]-m22*a[1]);ctx.drawImage(film,0,0);ctx.restore();
+}
+function softwareRender(canvas,hall,seats,seat,opts={}){
+ const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+ let model=modelCache.get(hall.id);if(!model){model=build(hall,seats);modelCache.set(hall.id,model)}
+ const dpr=Math.min(devicePixelRatio||1,1.35),w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ ctx.fillStyle='#0c0d10';ctx.fillRect(0,0,w,h);
+ let eye,target;
+ if(opts.overview){eye=[0,model.ceiling+Math.max(4,hall.rows*.38),model.lastZ+Math.max(5,hall.rows*.25)];target=[0,hall.rows*hall.riser*.25,hall.first_distance+hall.rows*hall.pitch*.4]}
+ else{eye=[seat.x,seat.y,seat.z];target=model.screenCenter}
+ const f0=norm(sub(target,eye)),a=Math.atan2(f0[0],-f0[2])+(opts.yaw||0),b=clamp(Math.asin(f0[1])+(opts.pitch||0),-1.45,1.45);
+ const f=[Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b)],right=norm(cross(f,[0,1,0])),up=norm(cross(right,f));
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],focal=w/(2*Math.tan((opts.overview?70:76)*Math.PI/360)),near=.045;
+ function cam(p){const v=sub(p,eye);return [dot(v,right),dot(v,up),dot(v,f)]}
+ function project(p){return [w/2+p[0]*focal/p[2],h/2-p[1]*focal/p[2]]}
+ function clip(poly){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ai=a[2]>=near,bi=b[2]>=near;if(ai)out.push(a);if(ai!==bi){let t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),near])}}return out}
+ const faces=[];
+ function submit(poly,color,mat,screen=false){
+  const pts=clip(poly.map(cam));if(pts.length<3)return;
+  const d=pts.reduce((a,p)=>a+p[2],0)/pts.length,xy=pts.map(project);
+  if(xy.every(p=>p[0]<0)||xy.every(p=>p[0]>w)||xy.every(p=>p[1]<0)||xy.every(p=>p[1]>h))return;
+  faces.push({xy,d,color,mat,screen});
+ }
+ for(const o of cpuModel(model)){
+  if(opts.overview&&o.group==='shell')continue;
+  const center=cam(o.p),r=o.radius;
+  if(center[2]+r<near)continue;
+  if(Math.abs(center[0])>Math.max(0,center[2])*w/(2*focal)+r*1.6||Math.abs(center[1])>Math.max(0,center[2])*h/(2*focal)+r*1.6)continue;
+  let mesh=o.kind==='soft'?(center[2]<8?cpuSoft:cpuCube):o.kind==='ring'?(center[2]<6?cpuRing:cpuCube):o.kind==='cylinder'?(center[2]<6?cpuCylinder:cpuCube):cpuCube;
+  const c=Math.cos(o.a),s=Math.sin(o.a),transform=p=>{let x=p[0]*o.sz[0],y=p[1]*o.sz[1],z=p[2]*o.sz[2];return [x+o.p[0],c*y-s*z+o.p[1],s*y+c*z+o.p[2]]};
+  for(const face of mesh){
+   const n0=face.n.map((n,i)=>n/Math.max(.0001,o.sz[i])),n=norm([n0[0],c*n0[1]-s*n0[2],s*n0[1]+c*n0[2]]),p=transform(face.p[0]);
+   if(dot(n,sub(eye,p))<=0)continue;
+   let light=norm([clamp(o.p[0],-hall.screen_w*.4,hall.screen_w*.4)-o.p[0],model.screenCenter[1]-o.p[1],-o.p[2]]);
+   let atten=1/(1+Math.hypot(o.p[0]*.3,o.p[1]-model.screenCenter[1],o.p[2])*.029);
+   let intensity=(opts.overview?.67:.43)+Math.max(0,dot(n,light))*.68*atten+Math.max(0,dot(n,[-.21,.86,-.3]))*.15;
+   if(o.mat===6)intensity=1.12;
+   const col=o.color.map(v=>clamp(v*intensity,0,1));submit(face.p.map(transform),col,o.mat);
+  }
+ }
+ const sw=hall.screen_w/2,sh=hall.screen_h,bot=hall.screen_bottom;
+ const screen=[[-sw,bot,0],[sw,bot,0],[sw,bot+sh,0],[-sw,bot+sh,0]];
+ if(eye[2]>0)submit(screen,[.52,.48,.4],5,true);
+ faces.sort((a,b)=>b.d-a.d);
+ function color(col,k=1){return 'rgb('+col.map(n=>Math.min(255,Math.round(n*255*k))).join(',')+')'}
+ for(const face of faces){
+  ctx.beginPath();face.xy.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();
+  if(face.screen){
+   ctx.fillStyle='#c5af88';ctx.fill();
+   if(film.complete&&film.naturalWidth){
+    const fw=film.naturalWidth,fh=film.naturalHeight,sa=hall.screen_w/sh,ia=fw/fh,uw=Math.min(1,sa/ia),vh=Math.min(1,ia/sa);
+    const pos=(u,v)=>cam([-sw+u*hall.screen_w,bot+(1-v)*sh,0]);
+    const source=(u,v)=>[fw*((1-uw)/2+u*uw),fh*((1-vh)/2+v*vh)];
+    const N=9,M=4;
+    for(let ix=0;ix<N;ix++)for(let iy=0;iy<M;iy++){
+      let uv=[[ix/N,iy/M],[(ix+1)/N,iy/M],[(ix+1)/N,(iy+1)/M],[ix/N,(iy+1)/M]];
+      let cp=uv.map(([u,v])=>pos(u,v));if(cp.some(p=>p[2]<near))continue;
+      let src=uv.map(([u,v])=>source(u,v)),dst=cp.map(project);
+      filmTriangle(ctx,[src[0],src[1],src[2]],[dst[0],dst[1],dst[2]]);
+      filmTriangle(ctx,[src[0],src[2],src[3]],[dst[0],dst[2],dst[3]]);
+    }
+   }
+   continue;
+  }
+  const xs=face.xy.map(p=>p[0]),ys=face.xy.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  // Rounded upholstered surfaces get a gentle directional gradient instead of flat blocks.
+  if((face.mat===1||face.mat===2)&&face.d<9&&maxX-minX>9&&maxY-minY>8){
+   const g=ctx.createLinearGradient(minX,minY,maxX,maxY);g.addColorStop(0,color(face.color,1.11));g.addColorStop(.5,color(face.color));g.addColorStop(1,color(face.color,.81));ctx.fillStyle=g;
+  }else ctx.fillStyle=color(face.color);
+  ctx.fill();
+  ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.5;ctx.stroke();
+ }
+ const vignette=ctx.createRadialGradient(w*.5,h*.48,h*.16,w*.5,h*.47,Math.max(w,h)*.69);vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(1,'rgba(0,0,0,.48)');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
+}
 function setup(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power',depth:true,preserveDrawingBuffer:false});
  if(!gl)return null;
@@ -224,15 +349,16 @@ function draw(state,canvas,hall,seats,seat,opts={}){
 let play=true, movieClock=0, motionReduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches, primary=null, frame=0,last=0;
 function render(canvas,hall,seats,seat,opts={}){
  if(!canvas||!hall||!seat)return;
+ if(canvas.id==='view')primary=canvas;
  let state=views.get(canvas);
  if(!state){
   try{state=setup(canvas)}catch(e){console.warn('Auditorium WebGL initialization:',e.message);state=null;}
-  if(!state){canvas.dataset.renderer='canvas2d';let target=canvas;try{if(!canvas.getContext('2d')){target=document.createElement('canvas');target.setAttribute('aria-hidden','true');target.className='fallback-view';canvas.parentElement.append(target);canvas.style.opacity='0';}}catch(e){}views.set(canvas,{unsupported:true,target});try{fallback.render(target,hall,seats,seat,opts)}catch(e){console.warn('Fallback renderer unavailable',e.message)}return}
+  if(!state){canvas.dataset.renderer='canvas2d';let target=canvas;try{if(!canvas.getContext('2d')){target=document.createElement('canvas');target.setAttribute('aria-hidden','true');target.className='fallback-view';canvas.parentElement.append(target);canvas.style.opacity='0';}}catch(e){}views.set(canvas,{unsupported:true,target,lastArgs:[hall,seats,seat,opts]});try{softwareRender(target,hall,seats,seat,opts)}catch(e){console.warn('Detailed CPU renderer unavailable',e.message);fallback.render(target,hall,seats,seat,opts)}return}
   views.set(canvas,state);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();state.ctxLost=true});
   canvas.addEventListener('webglcontextrestored',()=>{views.delete(canvas);if(state.lastArgs)render(canvas,...state.lastArgs)});
  }
- if(state.unsupported){fallback.render(state.target||canvas,hall,seats,seat,opts);return}
+ if(state.unsupported){state.lastArgs=[hall,seats,seat,opts];try{softwareRender(state.target||canvas,hall,seats,seat,opts)}catch(e){fallback.render(state.target||canvas,hall,seats,seat,opts)}return}
  state.lastArgs=[hall,seats,seat,opts];
  if(canvas.id==='view')primary=canvas;
  draw(state,canvas,hall,seats,seat,{...opts,time:canvas.id==='view'?movieClock:0});
