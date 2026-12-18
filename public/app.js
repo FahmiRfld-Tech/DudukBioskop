@@ -15,7 +15,7 @@ function setProfileUI(){document.querySelectorAll('[data-profile]').forEach(b=>{
 function setLoading(isLoading){loading=isLoading;$('workspace').classList.toggle('loading',isLoading);$('workspace').setAttribute('aria-busy',String(isLoading));$('hall').disabled=isLoading;document.querySelectorAll('[data-profile],.seat-btn,.recommendation,#bestBtn,#pinCompare,#exportBtn').forEach(el=>el.disabled=isLoading);}
 async function get(url){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 function query(){return '?hall='+encodeURIComponent(hallId)+'&profile='+encodeURIComponent(profile)}
-function redraw(){if(data&&selected){CinemaScene.render($('view'),data.hall,data.seats,selected,{overview,yaw,pitch});const gpu=$('view').dataset.renderer==='webgl2';$('renderLabel').textContent=gpu?'Simulasi 3D · film orisinal':'Simulasi 3D · mode ringan';$('filmToggle').disabled=!gpu||matchMedia('(prefers-reduced-motion: reduce)').matches;}if(pinned&&selected&&!$('comparison').hidden){CinemaScene.render($('compareA'),data.hall,data.seats,pinned);CinemaScene.render($('compareB'),data.hall,data.seats,selected)}}
+function redraw(){if(data&&selected){CinemaScene.render($('view'),data.hall,data.seats,selected,{overview,yaw,pitch});const gpu=$('view').dataset.renderer==='webgl2';$('renderLabel').textContent=gpu?'Simulasi 3D · film orisinal':'Simulasi 3D · film / mode ringan';$('filmToggle').disabled=!gpu||matchMedia('(prefers-reduced-motion: reduce)').matches;}if(pinned&&selected&&!$('comparison').hidden){CinemaScene.render($('compareA'),data.hall,data.seats,pinned);CinemaScene.render($('compareB'),data.hall,data.seats,selected)}}
 function map(){
  $('seatmap').replaceChildren();
  const top=new Set(data.recommendations.map(s=>s.id));
