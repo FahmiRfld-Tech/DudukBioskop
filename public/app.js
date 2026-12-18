@@ -15,7 +15,7 @@ function setProfileUI(){document.querySelectorAll('[data-profile]').forEach(b=>{
 function setLoading(isLoading){loading=isLoading;$('workspace').classList.toggle('loading',isLoading);$('workspace').setAttribute('aria-busy',String(isLoading));$('hall').disabled=isLoading;document.querySelectorAll('[data-profile],.seat-btn,.recommendation,#bestBtn,#pinCompare,#exportBtn').forEach(el=>el.disabled=isLoading);}
 async function get(url){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 function query(){return '?hall='+encodeURIComponent(hallId)+'&profile='+encodeURIComponent(profile)}
-function redraw(){if(data&&selected){CinemaScene.render($('view'),data.hall,data.seats,selected,{overview,yaw,pitch});const gpu=$('view').dataset.renderer==='webgl2';$('renderLabel').textContent=gpu?'Simulasi 3D · film orisinal':'Simulasi 3D · film / mode ringan';$('filmToggle').disabled=!gpu||matchMedia('(prefers-reduced-motion: reduce)').matches;}if(pinned&&selected&&!$('comparison').hidden){CinemaScene.render($('compareA'),data.hall,data.seats,pinned);CinemaScene.render($('compareB'),data.hall,data.seats,selected)}}
+function redraw(cameraOnly=false){if(data&&selected){CinemaScene.render($('view'),data.hall,data.seats,selected,{overview,yaw,pitch});const gpu=$('view').dataset.renderer==='webgl2';$('renderLabel').textContent=gpu?'Simulasi 3D · film orisinal':'Simulasi 3D · film / mode ringan';$('filmToggle').disabled=!gpu||matchMedia('(prefers-reduced-motion: reduce)').matches;}if(!cameraOnly&&pinned&&selected&&!$('comparison').hidden){CinemaScene.render($('compareA'),data.hall,data.seats,pinned);CinemaScene.render($('compareB'),data.hall,data.seats,selected)}}
 function map(){
  $('seatmap').replaceChildren();
  const top=new Set(data.recommendations.map(s=>s.id));
@@ -91,7 +91,7 @@ $('bestBtn').onclick=()=>{if(data?.recommendations.length){overview=false;setVie
 function setView(){ $('povBtn').classList.toggle('active',!overview);$('overviewBtn').classList.toggle('active',overview);$('povBtn').setAttribute('aria-pressed',String(!overview));$('overviewBtn').setAttribute('aria-pressed',String(overview));if(selected)updateSelection()}
 $('povBtn').onclick=()=>{overview=false;yaw=pitch=0;setView()};
 $('overviewBtn').onclick=()=>{overview=true;yaw=pitch=0;setView()};
-$('resetCam').onclick=()=>{yaw=pitch=0;redraw()};
+$('resetCam').onclick=()=>{yaw=pitch=0;redraw(true)};
 let filmPlaying=CinemaScene.isPlaying();
 function filmButton(){const b=$('filmToggle');b.setAttribute('aria-pressed',String(filmPlaying));b.textContent=filmPlaying?'Ⅱ Jeda film':'▶ Putar film';b.title=filmPlaying?'Jeda gerakan gambar film':'Putar gerakan gambar film'}
 filmButton();$('filmToggle').onclick=()=>{filmPlaying=!filmPlaying;CinemaScene.setPlaying(filmPlaying);filmButton()};
@@ -107,9 +107,9 @@ $('explain').addEventListener('toggle',()=>{if($('explain').open&&window.current
 $('jumpPreview').onclick=()=>{$('preview').scrollIntoView({behavior:scrollBehavior(),block:'start'})};
 let drag=null;
 $('view').addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};$('view').setPointerCapture(e.pointerId)});
-$('view').addEventListener('pointermove',e=>{if(!drag)return;yaw=Math.max(-.65,Math.min(.65,yaw-(e.clientX-drag.x)*.004));pitch=Math.max(-.35,Math.min(.35,pitch+(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY};redraw()});
+$('view').addEventListener('pointermove',e=>{if(!drag)return;yaw=Math.max(-.65,Math.min(.65,yaw-(e.clientX-drag.x)*.004));pitch=Math.max(-.35,Math.min(.35,pitch+(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY};redraw(true)});
 for(const ev of ['pointerup','pointercancel'])$('view').addEventListener(ev,()=>drag=null);
-$('view').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw=Math.max(-.65,Math.min(.65,yaw+(e.key==='ArrowLeft'?-.07:e.key==='ArrowRight'?.07:0)));pitch=Math.max(-.35,Math.min(.35,pitch+(e.key==='ArrowUp'?.07:e.key==='ArrowDown'?-.07:0)));redraw()}});
+$('view').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();yaw=Math.max(-.65,Math.min(.65,yaw+(e.key==='ArrowLeft'?-.07:e.key==='ArrowRight'?.07:0)));pitch=Math.max(-.35,Math.min(.35,pitch+(e.key==='ArrowUp'?.07:e.key==='ArrowDown'?-.07:0)));redraw(true)}});
 $('exportBtn').onclick=()=>{if(!data)return;const header='studio,profile,seat,status,distance_m,span_deg,horizontal_deg,vertical_deg,score';const rows=data.seats.map(s=>[hallId,profile,s.id,s.occupied?'occupied':'available',s.distance,s.span,s.horizontal,s.vertical,s.score].join(','));const blob=new Blob([header+'\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'});const href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download='DudukBioskop-'+hallId+'-'+profile+'.csv';a.click();URL.revokeObjectURL(href)};
 allTabs.forEach(nav=>nav.onclick=()=>{allTabs.forEach(x=>{x.classList.toggle('active',x===nav);if(x===nav)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});document.querySelectorAll('.tabpage').forEach(p=>p.hidden=p.id!==nav.dataset.tab);if(nav.dataset.tab==='studio'){requestAnimationFrame(()=>{redraw();if(window.currentDetail)chart(window.currentDetail)})}if(nav.dataset.tab==='results')loadResults();window.scrollTo({top:0,behavior:scrollBehavior()})});
 let resultsLoaded=false;
