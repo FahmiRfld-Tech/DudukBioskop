@@ -11,15 +11,20 @@ DudukBioskop adalah prototipe akademik independen untuk memperkirakan sudut pand
 ## Fitur
 
 - Tiga auditorium virtual (80, 160, 300 kursi), dengan denah interaktif dan status ketersediaan simulasi.
-- Render perspektif 3D prosedural dengan koordinat yang sama seperti mesin Python; POV, overview, arah kamera, dan perbandingan.
+- Render WebGL 2 instanced dengan kursi bulat, material kain/kulit, panel akustik, lorong bertingkat, layar film orisinal; POV, overview, layar penuh, arah kamera, dan perbandingan memakai koordinat mata penonton dari Python. Canvas2D fallback untuk perangkat tanpa WebGL 2.
 - Sistem Fuzzy Mamdani buatan sendiri: tiga masukan, 27 aturan, operator MIN–MAX, agregasi dan centroid diskrit.
 - Tiga profil preferensi: Seimbang, Imersif dan Santai.
 - Top 5 kursi tersedia, penjelasan derajat keanggotaan dan aturan aktif, grafik agregasi, ekspor evaluasi CSV.
 - Dokumentasi metode dan hasil eksperimen yang reproducible di aplikasi dan API.
 
+## Tema virtual V3
+- Regular (regular, 160), Satin-inspired (intimate, 80), dan Starium-inspired (grand, 300). Nama tema adalah inspirasi visual, bukan layanan resmi atau geometri CGV yang diukur. Semua pengaturan posisi kursi, ukuran layar, aturan, dan eksperimen tetap identik dengan versi akademik.
+- Inspirasi visual: [CGV Satin Class](https://www.cgv.id/en/special_audi/detail/SA202208310227215306), [varian auditorium CGV](https://www.cgv.id/en/content/about_us). Proyeksi layar adalah ilustrasi film fiksi orisinal dengan gerakan pan lambat, bukan cuplikan film komersial.
+- Default FOV horizontal WebGL tetap 76° untuk memberi pembandingan konsisten. Jeda animasi, reset pandangan, dan mode layar penuh tidak mengubah skor Fuzzy.
+
 ## Instalasi lokal
 
-Python 3.12 disarankan. Tidak perlu Node.js, database, API key, atau GPU.
+Python 3.12 disarankan. Tidak perlu Node.js, database atau API key. GPU WebGL 2 hanya untuk visualisasi realistis (fallback Canvas2D bila tidak tersedia).
 
 ```bash
 python -m venv .venv

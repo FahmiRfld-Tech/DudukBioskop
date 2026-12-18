@@ -2,6 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let hallId='regular', profile='balanced', data=null, selected=null, pinned=null, overview=false, yaw=0,pitch=0,loadSequence=0, detailSequence=0, loading=false;
+const studioDescriptions={regular:'Regular · kursi kain merah, layar 12 m',intimate:'Satin-inspired · bantalan kulit premium, layar 8,8 m',grand:'Starium-inspired · auditorium besar, layar 17 m'};
 const profileHints={balanced:'Layar terlihat cukup besar, dengan sudut pandang yang seimbang.',immersive:'Layar lebih memenuhi pandangan, untuk pengalaman yang lebih imersif.',relaxed:'Layar terlihat lebih kecil, untuk gaya menonton yang santai.'};
 const scrollBehavior=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
 const allTabs=document.querySelectorAll('[data-tab]');
@@ -14,7 +15,7 @@ function setProfileUI(){document.querySelectorAll('[data-profile]').forEach(b=>{
 function setLoading(isLoading){loading=isLoading;$('workspace').classList.toggle('loading',isLoading);$('workspace').setAttribute('aria-busy',String(isLoading));$('hall').disabled=isLoading;document.querySelectorAll('[data-profile],.seat-btn,.recommendation,#bestBtn,#pinCompare,#exportBtn').forEach(el=>el.disabled=isLoading);}
 async function get(url){const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 function query(){return '?hall='+encodeURIComponent(hallId)+'&profile='+encodeURIComponent(profile)}
-function redraw(){if(data&&selected)CinemaScene.render($('view'),data.hall,data.seats,selected,{overview,yaw,pitch});if(pinned&&selected&&!$('comparison').hidden){CinemaScene.render($('compareA'),data.hall,data.seats,pinned);CinemaScene.render($('compareB'),data.hall,data.seats,selected)}}
+function redraw(){if(data&&selected){CinemaScene.render($('view'),data.hall,data.seats,selected,{overview,yaw,pitch});const gpu=$('view').dataset.renderer==='webgl2';$('renderLabel').textContent=gpu?'Simulasi 3D · film orisinal':'Simulasi 3D · mode ringan';$('filmToggle').disabled=!gpu||matchMedia('(prefers-reduced-motion: reduce)').matches;}if(pinned&&selected&&!$('comparison').hidden){CinemaScene.render($('compareA'),data.hall,data.seats,pinned);CinemaScene.render($('compareB'),data.hall,data.seats,selected)}}
 function map(){
  $('seatmap').replaceChildren();
  const top=new Set(data.recommendations.map(s=>s.id));
@@ -28,7 +29,7 @@ function map(){
    }
    const end=lab.cloneNode(true);line.append(end);$('seatmap').append(line)
  }
- $('capacity').textContent=data.counts.total+' kursi';$('availability').textContent=data.counts.available+' tersedia · '+data.counts.occupied+' terisi';
+ $('capacity').textContent=data.counts.total+' kursi';$('studioDescription').textContent=studioDescriptions[data.hall.id];$('availability').textContent=data.counts.available+' tersedia · '+data.counts.occupied+' terisi';
  $('recommendations').replaceChildren();
  data.recommendations.forEach((s,i)=>{const btn=document.createElement('button');btn.className='recommendation';btn.setAttribute('aria-label','Rekomendasi '+(i+1)+', kursi '+s.id);const rank=document.createElement('span');rank.className='rank';rank.textContent=i===0?'Terbaik':'#'+(i+1);const name=document.createElement('span');name.className='rec-seat';name.textContent=s.id;const score=document.createElement('span');score.className='rec-score';score.textContent=fmt(s.score)+'/100';btn.dataset.seat=s.id;btn.append(rank,name,score);btn.onclick=()=>select(s.id,true);$('recommendations').append(btn)});
 }
@@ -59,7 +60,7 @@ function updateSelection(){
 async function select(id,center=false){
  if(!data||loading)return;
  selected=data.seats.find(s=>s.id===id);if(!selected)return;
- yaw=0;pitch=0;updateSelection();if(center)scrollSeatIntoMap();const seq=++detailSequence;
+ yaw=0;pitch=0;overview=false;$('povBtn').classList.add('active');$('overviewBtn').classList.remove('active');$('povBtn').setAttribute('aria-pressed','true');$('overviewBtn').setAttribute('aria-pressed','false');updateSelection();if(center)scrollSeatIntoMap();const seq=++detailSequence;
  window.currentDetail=null;const ctx=$('fuzzyChart').getContext('2d');ctx.clearRect(0,0,$('fuzzyChart').width,$('fuzzyChart').height);
  $('membership').textContent='Memuat inferensi…';$('rulelist').textContent='Memuat aturan…';
  try{const detail=await get('/api/seat/'+encodeURIComponent(id)+query());if(seq!==detailSequence)return;showDetail(detail)}catch(e){if(seq===detailSequence){$('membership').textContent='Detail gagal dimuat. Pilih ulang kursi untuk mencoba lagi.';$('rulelist').textContent='—'}}
@@ -91,6 +92,13 @@ function setView(){ $('povBtn').classList.toggle('active',!overview);$('overview
 $('povBtn').onclick=()=>{overview=false;yaw=pitch=0;setView()};
 $('overviewBtn').onclick=()=>{overview=true;yaw=pitch=0;setView()};
 $('resetCam').onclick=()=>{yaw=pitch=0;redraw()};
+let filmPlaying=CinemaScene.isPlaying();
+function filmButton(){const b=$('filmToggle');b.setAttribute('aria-pressed',String(filmPlaying));b.textContent=filmPlaying?'Ⅱ Jeda film':'▶ Putar film';b.title=filmPlaying?'Jeda gerakan gambar film':'Putar gerakan gambar film'}
+filmButton();$('filmToggle').onclick=()=>{filmPlaying=!filmPlaying;CinemaScene.setPlaying(filmPlaying);filmButton()};
+const fullscreen=$('fullscreenBtn');fullscreen.hidden=!document.fullscreenEnabled;
+fullscreen.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('previewShell').requestFullscreen()}catch(e){fullscreen.title='Layar penuh tidak tersedia pada perangkat ini'}};
+document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'⛶ Keluar':'⛶ Layar penuh';requestAnimationFrame(redraw)});
+
 $('pinCompare').onclick=()=>{if(!selected||loading)return;pinned=selected;updateSelection();if(matchMedia('(max-width: 900px)').matches)$('mapTitle').scrollIntoView({behavior:scrollBehavior(),block:'start'})};
 function clearPin(){pinned=null;updateSelection()}
 $('clearCompare').onclick=clearPin;$('cancelPin').onclick=clearPin;$('cancelPinMap').onclick=clearPin;

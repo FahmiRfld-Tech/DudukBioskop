@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f6f2"><meta name="description" content="Lihat sudut pandang kursi sebelum memilih tempat duduk bioskop. Simulasi dengan Fuzzy Mamdani.">
 <title>DudukBioskop — Temukan tempat dudukmu</title>
-<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=2">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=3">
 </head>
 <body>
 <header class="site-header">
@@ -24,7 +24,7 @@
   <span class="info-note"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5m0-8v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg> Simulasi, bukan pemesanan tiket</span>
  </div>
  <div class="controls">
-  <div class="hall-control"><label for="hall">Studio</label><select id="hall"><option value="regular">Regular · 160 kursi</option><option value="intimate">Intimate · 80 kursi</option><option value="grand">Grand · 300 kursi</option></select></div>
+  <div class="hall-control"><label for="hall">Tipe auditorium</label><select id="hall"><option value="regular">Regular · 160 kursi</option><option value="intimate">Satin-inspired · 80 kursi</option><option value="grand">Starium-inspired · 300 kursi</option></select></div>
   <div class="profile-control"><label id="profileLabel">Gaya menonton</label><div class="seg" id="profiles" role="group" aria-labelledby="profileLabel"><button data-profile="balanced" class="active" aria-pressed="true">Seimbang</button><button data-profile="immersive" aria-pressed="false">Imersif</button><button data-profile="relaxed" aria-pressed="false">Santai</button></div></div>
   <div class="profile-context"><p id="profileHint">Layar terlihat cukup besar, dengan sudut pandang yang seimbang.</p></div>
  </div>
@@ -45,11 +45,11 @@
    </div>
   </section>
   <section class="theatre" id="preview" aria-labelledby="previewTitle">
-   <div class="panel-head"><div><h2 id="previewTitle">Pandangan dari kursimu</h2><p>Perkiraan perspektif dari posisi mata penonton.</p></div></div>
-   <div class="preview-shell">
+   <div class="panel-head"><div><h2 id="previewTitle">Pandangan dari kursimu</h2><p id="studioDescription">Regular · model studio independen, diilhami interior bioskop.</p></div></div>
+   <div class="preview-shell" id="previewShell">
     <div class="preview-toolbar"><span class="viewtag" id="camTag">Kursi —</span><div class="seg small" role="group" aria-label="Sudut kamera"><button id="povBtn" class="active" aria-pressed="true">Dari kursi</button><button id="overviewBtn" aria-pressed="false">Seluruh studio</button></div></div>
-    <div id="viewbox" class="viewbox"><canvas id="view" aria-label="Visualisasi tiga dimensi auditorium dari posisi kursi. Gunakan tombol panah untuk menggeser kamera." tabindex="0"></canvas><span class="view-caption">Simulasi 3D</span></div>
-    <div class="preview-bottom"><span>Geser untuk melihat sekitar</span><button id="resetCam" class="glass" title="Reset arah kamera"><span aria-hidden="true">↺</span> Reset pandangan</button></div>
+    <div id="viewbox" class="viewbox"><canvas id="view" aria-label="Visualisasi tiga dimensi auditorium dari posisi kursi. Gunakan tombol panah untuk menggeser kamera." tabindex="0"></canvas><span class="view-caption" id="renderLabel">Simulasi 3D · film orisinal</span></div>
+    <div class="preview-bottom"><span class="camera-hint">Geser untuk melihat sekitar</span><div class="preview-actions"><button id="filmToggle" class="glass" aria-pressed="true" title="Jeda gerakan gambar film"><span aria-hidden="true">Ⅱ</span> Jeda film</button><button id="resetCam" class="glass" title="Reset arah kamera"><span aria-hidden="true">↺</span> Reset</button><button id="fullscreenBtn" class="glass" title="Layar penuh"><span aria-hidden="true">⛶</span> Layar penuh</button></div></div>
    </div>
    <div class="selection" aria-live="polite">
     <div class="selection-top"><div class="selection-text"><span class="tiny">Kursi dipilih</span><div class="seat-name" id="seatName">—</div><span id="seatCategory" class="category">Memuat…</span></div><div class="score-stat"><span class="tiny">Skor kesesuaian</span><strong><span id="score">—</span><small>/100</small></strong></div></div>
@@ -57,7 +57,7 @@
     <p class="seat-summary" id="seatSummary">Pilih kursi untuk melihat detail.</p>
     <div class="seat-insight"><div class="stat"><span class="tiny">Jarak ke layar</span><b id="distance">—</b></div><div class="stat"><span class="tiny">Bentang layar</span><b id="span">—</b></div></div>
     <div class="selection-actions"><button id="pinCompare" class="primary"><span aria-hidden="true">⇄</span> Bandingkan kursi</button><button id="detailBtn" class="secondary">Alasan skor <span aria-hidden="true">↓</span></button></div>
-    <p class="subnote">Skor dihitung dari geometri simulasi, bukan ulasan penonton.</p>
+    <p class="subnote">Pandangan dari koordinat mata kursi. Layar dan ketersediaan bersifat simulasi, tidak mewakili auditorium CGV asli. Skor bukan ulasan penonton.</p>
    </div>
    <div id="comparePrompt" class="compare-prompt" hidden><span id="comparePromptText"></span><button id="cancelPin" class="text-button">Batal</button></div>
    <div id="comparison" class="compare" hidden><div class="compare-head"><div><h3>Bandingkan pandangan</h3><p id="compareLabels"></p></div><button id="clearCompare" class="ghost">Tutup ×</button></div><div class="compare-grid"><div><canvas id="compareA" aria-label="Kursi pembanding pertama"></canvas><p id="compareLabelA"></p></div><div><canvas id="compareB" aria-label="Kursi pembanding kedua"></canvas><p id="compareLabelB"></p></div></div></div>
@@ -75,10 +75,10 @@
 <div class="formula">span = atan2(W/2 − x, z) − atan2(−W/2 − x, z)<br>horizontal = atan2(|x|, z)<br>vertical = atan2(|Hc − y|, √(x² + z²))</div><p>Semua sudut dikonversi ke derajat. Jarak horizontal adalah √(x² + z²). Koordinat yang sama digunakan oleh kamera 3D.</p>
 <h2>02 · Fuzzifikasi</h2><p>Variabel layar, sudut horizontal, dan sudut vertikal masing-masing memiliki tiga himpunan keanggotaan trapesium/segitiga. Profil Seimbang, Imersif, dan Santai menggunakan target bentang layar 40°, 52°, dan 31° sebagai asumsi desain yang dapat dievaluasi lebih lanjut; bukan standar kenyamanan resmi.</p><div class="mini-cards"><div><b>Layar</b><p>Kecil · Ideal · Besar</p></div><div><b>Horizontal</b><p>Tengah · Miring · Ekstrem</p></div><div><b>Vertikal</b><p>Rendah · Sedang · Tinggi</p></div></div>
 <h2>03 · Inferensi Mamdani</h2><p>Terdapat 27 aturan lengkap (3 × 3 × 3) dengan operator AND = minimum. Konsekuen rule dipotong menurut firing strength dan digabungkan memakai maksimum.</p><div class="formula">α = min(μ layar, μ horizontal, μ vertikal)<br>μ agregat(z) = max(min(αᵢ, μ konsekuenᵢ(z)))<br>skor = Σ(z × μ agregat(z)) / Σ μ agregat(z)</div><p>Centroid diskrit dihitung pada semesta skor 0 sampai 100. Kursi yang terisi dikecualikan dari daftar rekomendasi.</p>
-<h2>04 · Batasan penelitian</h2><ul><li>Seluruh auditorium dan status kursi bersifat simulasi, bukan data jaringan bioskop.</li><li>Skor didasarkan pada variabel geometris dan aturan rancangan; validasi subjektif penonton nyata belum dilakukan.</li><li>POV bukan model fotogrametri. Audio, pantulan, penonton yang menghalangi pandangan, dan detail interior riil tidak dimodelkan.</li><li>Juknis tugas besar mengizinkan Sistem Fuzzy dengan Python. Ketentuan minimal 100 sampel berlaku untuk opsi Machine Learning.</li></ul><a class="secondary" href="/docs" target="_blank" rel="noopener">Dokumentasi API ↗</a></section></section>
+<h2>04 · Batasan penelitian</h2><ul><li>Seluruh auditorium dan status kursi bersifat simulasi, bukan data jaringan bioskop.</li><li>Skor didasarkan pada variabel geometris dan aturan rancangan; validasi subjektif penonton nyata belum dilakukan.</li><li>POV bukan model fotogrametri. Audio, pantulan, penonton yang menghalangi pandangan, dan detail interior riil tidak diukur. Tiga tampilan studio: Regular (regular), Satin-inspired (intimate), dan Starium-inspired (grand). Label ini adalah tema visual, bukan data atau ukuran CGV. FOV horizontal 76° tetap pada WebGL untuk POV dan perbandingan; gerak kamera tidak mengubah skor.</li><li>Juknis tugas besar mengizinkan Sistem Fuzzy dengan Python. Ketentuan minimal 100 sampel berlaku untuk opsi Machine Learning.</li></ul><a class="secondary" href="/docs" target="_blank" rel="noopener">Dokumentasi API ↗</a></section></section>
 <section id="results" class="tabpage" hidden><div class="hero compact"><div><span class="section-kicker">Validasi komputasional</span><h1>Hasil pengujian</h1><p>Eksperimen komputasional yang dapat direplikasi dengan skenario auditorium virtual.</p></div></div><section class="panel reading" id="resultsContent"><p>Memuat hasil dari Python...</p></section></section>
 <footer><span class="footer-brand">DudukBioskop <span>·</span> Prototipe akademik</span><span>Auditorium virtual. Tidak melakukan reservasi atau pembayaran.</span></footer>
 </main>
-<script src="/scene.js"></script><script src="/app.js?v=2"></script>
+<script src="/scene.js"></script><script src="/film.js?v=3"></script><script src="/cinema.js?v=3"></script><script src="/app.js?v=3"></script>
 </body>
 </html>
