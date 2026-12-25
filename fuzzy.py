@@ -104,13 +104,21 @@ def geometry_metrics(hall:dict, x:float, y:float, z:float) -> dict:
     gaze=degrees(atan2(abs(center_y-y),hypot(x,z)))
     return {"distance":round(hypot(x,z),3),"span":round(span,3),"horizontal":round(off_axis,3),"vertical":round(gaze,3)}
 
-def occupied(hall_id:str,row:int,col:int) -> bool:
-    # Reproducible illustrative availability, not a live booking or real theatre.
-    import random
-    return random.Random(f"dudukbioskop-v1-{hall_id}-{row}-{col}").random()<HALLS[hall_id]["occupied_rate"]
+def occupied(hall_id:str,row:int,col:int, occupancy_percent:float|None=None) -> bool:
+    """Reproducible simulated availability; never a real booking status.
 
-@lru_cache(maxsize=9)
-def evaluate_hall(hall_id:str,profile:str) -> dict:
+    When occupancy_percent is supplied, the Kaggle-derived scenario sets the
+    simulated occupied fraction. When omitted, the original project defaults
+    from HALLS are preserved for backward compatibility.
+    """
+    import random
+    rate = HALLS[hall_id]["occupied_rate"] if occupancy_percent is None else occupancy_percent / 100
+    return random.Random(f"dudukbioskop-v1-{hall_id}-{row}-{col}").random()<rate
+
+@lru_cache(maxsize=36)
+def evaluate_hall(hall_id:str,profile:str,occupancy_percent:float|None=None) -> dict:
+    if occupancy_percent is not None and not 0 <= occupancy_percent <= 100:
+        raise ValueError("Persentase okupansi harus berada pada rentang 0 sampai 100")
     hall=HALLS[hall_id]
     target=PROFILES[profile]["target"]
     seats=[]
@@ -120,14 +128,16 @@ def evaluate_hall(hall_id:str,profile:str) -> dict:
             metrics=geometry_metrics(hall,x,y,z)
             result=fuzzy_score(metrics["span"],metrics["horizontal"],metrics["vertical"],target)
             seats.append({"id":f"{chr(65+r)}{c+1}","row":r,"col":c,"x":round(x,3),"y":round(y,3),"z":round(z,3),
-                **metrics,"score":result["score"],"category":result["category"],"occupied":occupied(hall_id,r,c)})
+                **metrics,"score":result["score"],"category":result["category"],"occupied":occupied(hall_id,r,c,occupancy_percent)})
     available=sorted((s for s in seats if not s["occupied"]),key=lambda s:(-s["score"],s["horizontal"],s["id"]))
     return {"hall":hall,"profile":PROFILES[profile],"profile_id":profile,"seats":seats,"recommendations":available[:5],
         "counts":{"total":len(seats),"available":len(available),"occupied":len(seats)-len(available)},
-        "disclaimer":"Simulasi auditorium dan ketersediaan fiktif; bukan data bioskop nyata."}
+        "occupancy_percent_requested":occupancy_percent,
+        "occupancy_percent_simulated":round(100*(len(seats)-len(available))/len(seats),2) if seats else 0,
+        "disclaimer":"Simulasi auditorium dan ketersediaan fiktif; okupansi dari Kaggle hanya mengatur simulasi ketersediaan, bukan status kursi bioskop nyata."}
 
-def evaluate_seat(hall_id:str, profile:str, seat_id:str) -> dict:
-    data=evaluate_hall(hall_id,profile)
+def evaluate_seat(hall_id:str, profile:str, seat_id:str, occupancy_percent:float|None=None) -> dict:
+    data=evaluate_hall(hall_id,profile,occupancy_percent)
     seat=next((s for s in data["seats"] if s["id"]==seat_id.upper()),None)
     if seat is None: raise KeyError(seat_id)
     return {"seat":seat,**fuzzy_score(seat["span"],seat["horizontal"],seat["vertical"],PROFILES[profile]["target"]),
