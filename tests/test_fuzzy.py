@@ -53,12 +53,27 @@ class FuzzyTests(unittest.TestCase):
     def test_profiles_change_recommendations(self):
         for h in HALLS:
             self.assertNotEqual(evaluate_hall(h,'immersive')['recommendations'][0]['id'],evaluate_hall(h,'relaxed')['recommendations'][0]['id'])
+
+    def test_occupancy_override_changes_only_availability(self):
+        empty = evaluate_hall('regular', 'balanced', 0.0)
+        full = evaluate_hall('regular', 'balanced', 100.0)
+        self.assertEqual(empty['counts']['occupied'], 0)
+        self.assertEqual(empty['counts']['available'], 160)
+        self.assertEqual(len(empty['recommendations']), 5)
+        self.assertEqual(full['counts']['occupied'], 160)
+        self.assertEqual(full['counts']['available'], 0)
+        self.assertEqual(full['recommendations'], [])
+        # The Fuzzy score itself is independent of the occupancy scenario.
+        seat_empty = next(s for s in empty['seats'] if s['id'] == 'J8')
+        seat_full = next(s for s in full['seats'] if s['id'] == 'J8')
+        self.assertEqual(seat_empty['score'], seat_full['score'])
     def test_api(self):
         c=TestClient(app)
         self.assertEqual(c.get('/api/health').status_code,200)
         self.assertEqual(c.get('/').status_code,200)
         self.assertIn('DudukBioskop',c.get('/').text)
         self.assertEqual(c.get('/api/recommend?hall=wrong').status_code,422)
+        self.assertEqual(c.get('/api/recommend?occupancy_scenario=unknown').status_code,422)
         self.assertEqual(c.get('/api/seat/Z99').status_code,404)
         d=c.get('/api/recommend?hall=grand&profile=relaxed').json()
         self.assertEqual(d['counts']['total'],300)
