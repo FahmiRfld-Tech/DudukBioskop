@@ -4,3 +4,8 @@ __pycache__/
 .vercel/
 .env*
 .DS_Store
+
+# Keep derived occupancy summary, but do not commit the downloaded raw Kaggle CSV.
+data/*.csv
+!data/README.md
+!data/occupancy_reference.json
