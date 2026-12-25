@@ -43,3 +43,32 @@ Jalankan python experiments/run.py; hasil tabel ada di experiments/results.json 
 
 ## Validasi lanjutan yang disarankan
 Dengan izin pembimbing, lakukan penilaian pengalaman pengguna terhadap beberapa kursi simulasi, bandingkan urutan preferensi dengan skor Fuzzy, analisis perbedaan, dan sesuaikan aturan berdasarkan hasil. Simpan data anonim. Tidak dilakukan dalam pengujian komputasional saat ini.
+
+## Acuan dataset Kaggle dan skenario okupansi
+
+Dataset sekunder yang digunakan sebagai acuan adalah [Cinema Tickets](https://www.kaggle.com/datasets/arashnic/cinema-ticket), khususnya kolom `capacity` dan `occu_perc`. Dataset menggambarkan aktivitas tingkat pertunjukan/bioskop; tidak menyediakan nomor kursi, koordinat tiap kursi, maupun label kenyamanan. Dengan demikian, dataset tidak menjadi data latih atau label target untuk Fuzzy Mamdani.
+
+Letakkan file `cinemaTicket_Ref.csv` yang diunduh dari Kaggle pada folder `data/`. Jalankan:
+
+```bash
+python scripts/build_occupancy_reference.py
+```
+
+Skrip memeriksa kolom `capacity` dan `occu_perc`, mengeluarkan baris yang memiliki nilai kosong, kapasitas tidak positif, atau okupansi di luar 0–100%, lalu menghitung kuartil dengan interpolasi linear:
+- Q1 (persentil 25) sebagai skenario okupansi rendah.
+- Median (persentil 50) sebagai skenario okupansi sedang.
+- Q3 (persentil 75) sebagai skenario okupansi tinggi.
+
+Ringkasan tersimpan di `data/occupancy_reference.json`. File CSV mentah tidak perlu dimasukkan ke Git; file JSON ringkasan perlu di-commit agar dapat dibaca oleh deployment.
+
+Pada API, skenario dipilih melalui parameter `occupancy_scenario`:
+- `/api/recommend?hall=regular&profile=balanced&occupancy_scenario=low`
+- `/api/recommend?hall=regular&profile=immersive&occupancy_scenario=medium`
+- `/api/recommend?hall=grand&profile=relaxed&occupancy_scenario=high`
+
+Endpoint `/api/occupancy-reference` menampilkan nilai ringkasan dataset yang digunakan. Tanpa parameter `occupancy_scenario`, sistem mempertahankan nilai okupansi simulasi lama agar kompatibel dengan aplikasi yang sudah ada.
+
+Persentase dari Kaggle hanya mengatur simulasi kursi yang dianggap terisi. Pola lokasi kursi terisi dibuat secara pseudo-random deterministik agar pengujian dapat diulang; bukan posisi tempat duduk dari transaksi asli. Nilai okupansi tidak mengubah geometri ataupun skor Fuzzy suatu kursi. Setelah kursi terisi dikeluarkan, kursi tersedia diurutkan berdasarkan skor Fuzzy menurun, deviasi horizontal, lalu ID kursi. Sistem menampilkan maksimal lima kursi; jumlahnya dapat kurang dari lima apabila kursi tersedia kurang dari lima.
+
+Nilai okupansi simulasi aktual dapat sedikit berbeda dari persentase target karena jumlah kursi bersifat diskret dan penempatan status terisi memakai pola deterministik. Kolom `capacity` diringkas sebagai median kapasitas dataset untuk konteks pembanding, tetapi jumlah kursi auditorium virtual (80, 160, 300) tetap merupakan parameter geometri yang dirancang pada program dan tidak diubah otomatis oleh data Kaggle.
+
