@@ -84,3 +84,29 @@ Mengimplementasikan opsi Sistem Fuzzy dalam Python. Bukan Machine Learning denga
 - Tidak ada transaksi tiket, integrasi akun, audio, atau model halangan kepala penonton.
 - Model perspektif menghasilkan ilustrasi 3D dari geometri; tidak menggantikan foto atau pengukuran auditorium.
 - Referensi dan kode dipakai secara etis; desain serta renderer proyek ini dibuat sendiri, tidak menyalin aplikasi komersial.
+
+## Acuan okupansi dari Kaggle
+
+Dataset [Cinema Tickets - Kaggle](https://www.kaggle.com/datasets/arashnic/cinema-ticket) digunakan sebagai acuan tingkat keterisian, bukan sebagai dataset training atau label kenyamanan kursi.
+
+1. Unduh dan ekstrak `cinemaTicket_Ref.csv` dari Kaggle.
+2. Simpan di `data/cinemaTicket_Ref.csv`.
+3. Jalankan:
+
+   ```bash
+   python scripts/build_occupancy_reference.py
+   ```
+
+4. Periksa nilai Q1, median, dan Q3 pada `data/occupancy_reference.json`.
+5. Commit file JSON hasil olahan tersebut agar endpoint skenario okupansi tersedia pada deployment. CSV mentah diabaikan oleh Git.
+
+Endpoint:
+- `GET /api/occupancy-reference`: ringkasan dan nilai skenario dari Kaggle.
+- `GET /api/recommend?hall=regular&profile=balanced&occupancy_scenario=low`
+- `GET /api/recommend?hall=regular&profile=immersive&occupancy_scenario=medium`
+- `GET /api/recommend?hall=grand&profile=relaxed&occupancy_scenario=high`
+
+Parameter `occupancy_scenario` menerima `low`, `medium`, atau `high`. Tanpa parameter tersebut, perilaku okupansi default versi sebelumnya tetap digunakan. Dataset hanya mengatur simulasi ketersediaan kursi; posisi kursi terisi dibuat deterministik dan bukan rekaman kursi asli. Algoritma 27 aturan Fuzzy Mamdani, MIN–MAX, centroid, dan ranking Top 5 tetap dihitung dari geometri auditorium virtual dan profil penonton.
+
+**Penting:** karena Kaggle tidak menyediakan seat ID dan posisi kursi, dataset tidak dapat menentukan kursi paling nyaman. Validasi kenyamanan nyata memerlukan data dimensi auditorium atau survei penonton.
+
